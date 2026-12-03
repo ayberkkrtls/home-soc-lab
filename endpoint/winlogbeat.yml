@@ -1,0 +1,23 @@
+# Winlogbeat 8.x -> Home SOC Lab
+winlogbeat.event_logs:
+  - name: Microsoft-Windows-Sysmon/Operational
+  - name: Security
+    event_id: 1102, 4624, 4625, 4688, 4697, 4720, 4732, 4768, 4769
+  - name: System
+    event_id: 7045
+  - name: Microsoft-Windows-PowerShell/Operational
+    event_id: 4103, 4104
+
+output.elasticsearch:
+  hosts: ["http://192.168.56.1:9200"]   # host-only IP of the lab host (ES_BIND in .env)
+  index: "soc-lab-endpoints-%{+yyyy.MM.dd}"
+
+# A custom index needs its own template settings; the lab's soc-lab-* template takes priority.
+setup.template.name: "soc-lab-endpoints"
+setup.template.pattern: "soc-lab-endpoints-*"
+setup.ilm.enabled: false
+
+processors:
+  - add_host_metadata: ~
+
+logging.level: info
