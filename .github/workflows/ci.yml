@@ -56,7 +56,7 @@ jobs:
         if: always()
         run: test -f reports/hunt-report.md && cat reports/hunt-report.md >> "$GITHUB_STEP_SUMMARY" || true
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: hunt-report
