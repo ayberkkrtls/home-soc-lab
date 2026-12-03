@@ -1,0 +1,3 @@
+[submodule "detections"]
+	path = detections
+	url = https://github.com/ayberkkrtls/detection-as-code

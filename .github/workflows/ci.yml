@@ -1,0 +1,63 @@
+name: Purple team CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catch regressions from new detection-as-code rules
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    name: Simulate attack, hunt with detections
+    runs-on: ubuntu-latest
+    services:
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: -Xms1g -Xmx1g
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow || exit 1"
+          --health-interval 10s --health-timeout 10s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Use the latest detections (scheduled runs)
+        if: github.event_name == 'schedule'
+        run: git submodule update --remote detections
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install -r requirements.txt -r detections/requirements.txt
+
+      - name: Offline tests (scenario + Sigma ground truth)
+        run: python -m pytest -q
+
+      - name: Seed Elasticsearch with baseline + attack
+        run: python -m lab seed
+
+      - name: Hunt with compiled Elastic queries
+        run: python -m lab hunt --strict
+
+      - name: Job summary
+        if: always()
+        run: test -f reports/hunt-report.md && cat reports/hunt-report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunt-report
+          path: reports/
